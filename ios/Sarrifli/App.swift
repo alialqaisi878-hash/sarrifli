@@ -8,7 +8,7 @@ import FirebaseMessaging
    Until IOS_APP_ID is filled in, the app runs without phone notifications. */
 enum Config {
     static let remote = URL(string: "https://alialqaisi878-hash.github.io/sarrifli/")!
-    static let iosAppID = "IOS_APP_ID"
+    static let iosAppID = "1:452057270832:ios:bb3362756af11d79c93bf5"
     static let apiKey = "AIzaSyDfuIL1VTuFLnVxCpSozV8zip6NPVt7gRw"
     static let project = "sarrifli-a37aa"
     static let sender = "452057270832"
