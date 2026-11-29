@@ -1,0 +1,74 @@
+# Builds the signed iPhone app and uploads it to App Store Connect (TestFlight).
+# Run it by hand from the Actions tab. It needs these repository secrets:
+#   APPLE_TEAM_ID  - the 10-character Team ID (developer.apple.com/account, Membership)
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 - an App Store Connect API key (Users and Access, Integrations, role App Manager)
+# Signing is automatic: Xcode creates the certificate and profile with the API key.
+name: ios-release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          T: ${{ secrets.APPLE_TEAM_ID }}
+          K: ${{ secrets.ASC_KEY_ID }}
+          I: ${{ secrets.ASC_ISSUER_ID }}
+          P: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in T K I P; do [ -n "${!v}" ] || { echo "::error::A secret is missing (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8)"; exit 1; }; done
+      - run: brew install xcodegen
+      - run: python3 android/make-www.py ios/www
+      - run: cd ios && xcodegen generate
+      - name: API key file
+        env:
+          P: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p ~/asc && printf '%s\n' "$P" > ~/asc/key.p8
+      - name: Archive
+        timeout-minutes: 50
+        run: |
+          cd ios && set -o pipefail && xcodebuild -project Sarrifli.xcodeproj -scheme Sarrifli -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/Sarrifli.xcarchive \
+            -skipPackagePluginValidation -skipMacroValidation \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/asc/key.p8 \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            archive 2>&1 | tee ../ios-release.log | tail -60
+      - name: Upload to App Store Connect
+        timeout-minutes: 20
+        run: |
+          cat > ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF
+          set -o pipefail && xcodebuild -exportArchive -archivePath ios/build/Sarrifli.xcarchive \
+            -exportOptionsPlist ExportOptions.plist -exportPath out-ipa \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/asc/key.p8 \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" 2>&1 | tee -a ios-release.log | tail -40
+      - if: always()
+        run: |
+          rm -f ~/asc/key.p8
+          mkdir -p out && cp ios-release.log out/ 2>/dev/null || true
+          grep -E "error:|EXPORT SUCCEEDED|ARCHIVE (SUCCEEDED|FAILED)|Upload succeeded|\*\* " ios-release.log > out/summary.txt 2>/dev/null || true
+          echo "${GITHUB_SHA} run ${{ github.run_number }}" > out/commit.txt
+          cd out && git init -q && git checkout -q -b builds-ios-release && git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "ios release ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" builds-ios-release
