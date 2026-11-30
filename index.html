@@ -292,7 +292,11 @@ canvas#shot{width:100%;height:auto;border-radius:16px;display:block;box-shadow:v
 .acts{display:flex;gap:8px;margin-top:10px}
 .acts a{flex:1;text-align:center;text-decoration:none;border-radius:12px;padding:9px;font-weight:600;border:1px solid var(--line);color:var(--ink);font-size:14px}
 .acts a.go{background:var(--navy);color:var(--brass);border-color:var(--navy)}
-.upd{font-size:11.5px;color:var(--muted);margin-top:6px}
+.upd{font-size:11.5px;color:var(--muted);margin-top:6px}.upd.old{color:var(--neg);font-weight:600}
+.of.stale .prs{opacity:.55}
+.fav{flex:none;border:0;background:none;font-size:22px;line-height:1;color:var(--faint);padding:2px 4px;cursor:pointer}.fav.on{color:var(--brass)}
+.acts a.wa{color:#1E9E57;border-color:rgba(30,158,87,.35)}
+.amt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}.amt b{font-family:var(--f-display);color:var(--ink)}
 
 /* ---------- converter ---------- */
 .conv{padding:4px 14px}
@@ -463,6 +467,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
   <div class="card rl" id="cMkt"></div>
   <div class="card trend" id="cTrend" role="button" tabindex="0" onclick="openMkt()" aria-label="حركة السعر اليوم" hidden></div>
   <div class="qa3"><button class="btn" onclick="openMkt('alert')">🔔 نبهني بالسعر</button><button class="btn" onclick="shareMkt()">📤 شارك السعر</button></div>
+  <div class="sec" id="cFavSec" hidden><h3>صيرفاتي المفضلة</h3><button class="link" onclick="go('near')">تعديل ←</button></div>
+  <div class="stack" id="cFav" hidden></div>
   <div class="sec"><h3>أرخص دولار حولك</h3><button class="link" onclick="go('near')">كل الصيرفات ←</button></div>
   <div class="stack" id="cOffices"></div>
   <div class="sec"><h3>البورصة العالمية</h3></div>
@@ -482,6 +488,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
   <div class="cmp no-cust" id="cmp"></div>
   <div class="small muted no-cust" id="cmpTxt" style="margin-top:8px"></div>
   <div class="sec"><h3>القائمة</h3></div>
+  <div class="row" style="margin-bottom:8px"><label for="amtIn" class="small muted" style="flex:none">احسبلي كم أدفع لـ</label><input class="in num" id="amtIn" inputmode="decimal" placeholder="1,000" style="flex:1;text-align:right" oninput="fmtTyping(this);nearAmt=num(this.value)||0;renderNear()"><span class="small muted" style="flex:none">دولار</span></div>
+  <div class="small" id="amtTip" style="color:var(--pos);font-weight:600;margin-bottom:8px"></div>
   <div class="seg" id="sortTg" style="margin-bottom:10px"><button data-v="near" class="on">الأقرب</button><button data-v="sell">أرخص دولار</button><button data-v="buy">أعلى شراء</button></div>
   <div class="stack" id="nearList"></div>
 </section>
@@ -999,7 +1007,7 @@ let here=null,nearSort='near',CLOUD_OF=null;
 async function loadCloudOffices(){try{setCloudOffices(await Cloud.active())}catch(e){CLOUD_OF=null}}
 /* Live: a shop's new prices show on customers' screens the moment it publishes. */
 let offLive=null;function liveOffices(){if(offLive||Cloud.mode!=='fb')return;offLive=Cloud.onActive(L=>{try{setCloudOffices(L)}catch(e){}})}
-function setCloudOffices(L){const me=Cloud.user&&Cloud.user.uid;CLOUD_OF=L.filter(o=>o.id!==me&&o.lat&&o.rates&&o.rates.USD&&(!o.expires||o.expires>Date.now())).map(o=>({n:o.name||'صيرفة',a:o.addr||'',la:o.lat,ln:o.lng,b:o.rates.USD[0],s:o.rates.USD[1],t:o.pub||o.updated,ph:o.phone||'',f:!!o.featured,v:!!o.verified}))
+function setCloudOffices(L){const me=Cloud.user&&Cloud.user.uid;CLOUD_OF=L.filter(o=>o.id!==me&&o.lat&&o.rates&&o.rates.USD&&(!o.expires||o.expires>Date.now())).map(o=>({id:o.id,n:o.name||'صيرفة',a:o.addr||'',la:o.lat,ln:o.lng,b:o.rates.USD[0],s:o.rates.USD[1],t:o.pub||o.updated,ph:o.phone||'',f:!!o.featured,v:!!o.verified}))
   $('nearNote').hidden=!!(CLOUD_OF&&CLOUD_OF.length);if($('v-near').classList.contains('on'))renderNear();if($('v-cust').classList.contains('on'))renderCust()}
 function km(a,b,c,d){const R=6371,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 const dist=k=>k<1?Math.round(k*1000)+' م':k.toFixed(1)+' كم';
@@ -1008,18 +1016,31 @@ function nearData(){const c=center();const R=pubRates().USD;
   const L=(CLOUD_OF||[]).map(o=>({...o,d:km(c.la,c.ln,o.la,o.ln)}));
   if(!isCust()&&R&&R[0]!=null&&R[1]!=null)L.push({n:S.shop.name||'محلك',a:S.shop.addr||'',la:S.shop.lat||c.la,ln:S.shop.lng||c.ln,b:R[0],s:R[1],t:S.pub,ph:S.shop.phone||'',me:1,d:S.shop.lat?km(c.la,c.ln,S.shop.lat,S.shop.lng):0});
   if(nearSort==='near')L.sort((a,b)=>a.d-b.d);if(nearSort==='sell')L.sort((a,b)=>a.s-b.s||a.d-b.d);if(nearSort==='buy')L.sort((a,b)=>b.b-a.b||a.d-b.d);
-  const fi=L.findIndex(o=>o.f&&o.d<5);if(fi>0)L.unshift(L.splice(fi,1)[0]);return L}
-function renderNear(){const L=nearData(),top=L.slice(0,10);const bestS=Math.min(...top.map(o=>o.s)),bestB=Math.max(...top.map(o=>o.b));
+  const fi=L.findIndex(o=>o.f&&o.d<5);if(fi>0)L.unshift(L.splice(fi,1)[0]);
+  const fv=L.filter(o=>isFav(o.id));return fv.length?fv.concat(L.filter(o=>!isFav(o.id))):L}
+/* Customers can star shops; starred shops go to the top of the list and get their own section on the customer home. */
+function isFav(id){return !!id&&(S.fav||[]).includes(id)}
+function togFav(id){S.fav=S.fav||[];const i=S.fav.indexOf(id);if(i>=0)S.fav.splice(i,1);else S.fav.push(id);save();buzz();toast(i>=0?'انشالت من المفضلة':'انضافت للمفضلة ⭐');renderNear();if($('v-cust').classList.contains('on'))renderCust()}
+/* A price nobody touched for 12 hours is probably not today's price. */
+const STALE=12*36e5;function isStale(o){return !o.me&&(!o.t||Date.now()-o.t>STALE)}
+function waUrl(ph){let d=normDigits(ph||'').replace(/\D/g,'');if(!d)return'';if(d.startsWith('00'))d=d.slice(2);else if(d.startsWith('0'))d='964'+d.slice(1);else if(d.length===10&&d.startsWith('7'))d='964'+d;
+  return'https://wa.me/'+d+'?text='+encodeURIComponent('هلا، شوفت سعركم بتطبيق صرفلي. شكد الدولار هسة؟')}
+let nearAmt=0;
+function renderNear(){const L=nearData(),top=L.slice(0,10),fresh=top.filter(o=>!isStale(o)),bt=fresh.length?fresh:top;const bestS=Math.min(...bt.map(o=>o.s)),bestB=Math.max(...bt.map(o=>o.b));
   const others=L.filter(o=>!o.me).slice(0,10),mine=L.find(o=>o.me);
   const avgS=others.reduce((a,o)=>a+o.s,0)/others.length,avgB=others.reduce((a,o)=>a+o.b,0)/others.length;
   const no=!others.length;$('cmp').innerHTML='<div><span>سعر بيعك</span><b>'+(mine?fmt(mine.s):'—')+'</b></div><div><span>معدل البيع حولك</span><b>'+(no?'—':fmt(Math.round(avgS/25)*25))+'</b></div><div><span>أرخص بيع حولك</span><b>'+(no?'—':fmt(Math.min(...others.map(o=>o.s))))+'</b></div>';
   $('cmpTxt').textContent=no?'ماكو صيرفات حولك نقارن بيهن بعد.':mine?('سعر بيعك أرخص من '+others.filter(o=>o.s>mine.s).length+' من '+others.length+' صيرفات حولك، وسعر شرائك أعلى من '+others.filter(o=>o.b<mine.b).length+' منهن.'):'اعتمد سعر الدولار حتى نقارنه بالسوق.';
-  $('nearList').innerHTML=top.map((o,i)=>'<div class="card of'+(o.me?' me':o.f&&i===0?' feat':'')+'"><div class="h"><div class="rank">'+(i+1)+'</div><div style="min-width:0">'+
-   '<div class="nm">'+o.n+(o.me?'<span class="badge m">انت</span>':'')+(o.f&&i===0&&!o.me?'<span class="badge">مميزة</span>':'')+(o.v?'<span class="badge v">✓ موثّقة</span>':'')+'</div><div class="ar">'+(o.a||'')+'</div></div>'+
+  $('nearList').innerHTML=top.map((o,i)=>{const st=isStale(o),fv=isFav(o.id),wa=waUrl(o.ph);return'<div class="card of'+(o.me?' me':o.f&&i===0?' feat':'')+(st?' stale':'')+'"><div class="h"><div class="rank">'+(i+1)+'</div><div style="min-width:0;flex:1">'+
+   '<div class="nm">'+esc(o.n)+(o.me?'<span class="badge m">انت</span>':'')+(o.f&&i===0&&!o.me?'<span class="badge">مميزة</span>':'')+(o.v?'<span class="badge v">✓ موثّقة</span>':'')+'</div><div class="ar">'+esc(o.a||'')+'</div></div>'+(o.me||!o.id?'':'<button class="fav'+(fv?' on':'')+'" data-fav="'+esc(o.id)+'" aria-label="'+(fv?'شيل من المفضلة':'أضف للمفضلة')+'">'+(fv?'★':'☆')+'</button>')+
    '<div class="dist"><b>'+dist(o.d)+'</b><span>'+(o.d<.05?'هنا':'≈ '+Math.max(1,Math.round(o.d*3))+' دقيقة')+'</span></div></div>'+
    '<div class="prs"><div class="'+(o.s===bestS?'best':'')+'"><span>البيع (100$)</span><b>'+fmt(o.s)+'</b></div><div class="'+(o.b===bestB?'best':'')+'"><span>الشراء (100$)</span><b>'+fmt(o.b)+'</b></div></div>'+
-   '<div class="upd">آخر تحديث: '+(o.t?ago(o.t):'—')+'</div>'+
-   (o.me?'':'<div class="acts"><a class="go" href="https://www.google.com/maps/dir/?api=1&destination='+o.la+','+o.ln+'" target="_blank" rel="noopener">الاتجاهات 🧭</a><a href="tel:'+o.ph+'">اتصال</a></div>')+'</div>').join('');
+   (nearAmt?'<div class="amt"><span>تشتري '+fmt(nearAmt)+'$ بـ <b>'+fmt(Math.round(nearAmt*o.s/100))+'</b></span><span>تبيعها بـ <b>'+fmt(Math.round(nearAmt*o.b/100))+'</b> دينار</span></div>':'')+
+   '<div class="upd'+(st?' old':'')+'">'+(st?'⚠️ السعر قديم، ':'')+'آخر تحديث: '+(o.t?ago(o.t):'—')+'</div>'+
+   (o.me?'':'<div class="acts"><a class="go" href="https://www.google.com/maps/dir/?api=1&destination='+(+o.la)+','+(+o.ln)+'" target="_blank" rel="noopener">الاتجاهات 🧭</a>'+(o.ph?'<a href="tel:'+esc(o.ph)+'">اتصال</a>':'')+(wa?'<a class="wa" href="'+wa+'" target="_blank" rel="noopener">واتساب</a>':'')+'</div>')+'</div>'}).join('');
+  $('nearList').querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>togFav(b.dataset.fav));
+  if(nearAmt&&top.length){const c=top.filter(o=>!o.me&&!isStale(o)).sort((a,b)=>a.s-b.s)[0],e=top.filter(o=>!o.me&&!isStale(o)).sort((a,b)=>b.s-a.s)[0];
+    $('amtTip').textContent=c&&e&&e.s>c.s?'تختار '+c.n+' بدل '+e.n+' وتوفّر '+fmt(Math.round(nearAmt*(e.s-c.s)/100))+' دينار':''}else $('amtTip').textContent='';
   if(!top.length)$('nearList').innerHTML='<div class="empty-st"><span style="font-size:30px">📍</span><b>ماكو صيرفات قريبة بعد</b><p>من تسجل الصيرفات وتنزل أسعارها تطلع هنا</p></div>';
   drawRadar(top)}
 function drawRadar(L){const cv=$('radar'),dpr=devicePixelRatio||1,W=cv.clientWidth||600,H=250;cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);
@@ -1045,7 +1066,7 @@ function fillCurSel(id){const s=$(id),v=s.value;s.innerHTML=curs().map(c=>'<opti
    Paste the Firebase web config below to go live. While it is null the app runs a local demo
    (data stays on this device) so every screen can be tried. Demo admin: admin / see ADMIN_DEMO */
 const FB_CONFIG={apiKey:"AIzaSyDfuIL1VTuFLnVxCpSozV8zip6NPVt7gRw",authDomain:"sarrifli-a37aa.firebaseapp.com",projectId:"sarrifli-a37aa",storageBucket:"sarrifli-a37aa.firebasestorage.app",messagingSenderId:"452057270832",appId:"1:452057270832:web:e5cb5c78c90234edc93bf5"};
-const APP_VER='3.3';
+const APP_VER='3.4';
 /* Online copy: ask the server which version is current; if it is newer, clear the offline cache and reload once. */
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VER&&sessionStorage.getItem('upd')!==v){sessionStorage.setItem('upd',v);try{const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}catch(e){}location.reload()}}catch(e){}}
@@ -1442,7 +1463,9 @@ function renderCust(){if(!$('cMkt'))return;const m=S.market,R=(m&&m.rates)||{},L
   $('cMkt').innerHTML=L.length?'<div class="hd"><span style="text-align:right">العملة</span><span>شراء</span><span>بيع</span><span></span></div>'+L.map((c,i)=>{const r=R[c.code];
     return'<div class="rr rise" style="--i:'+i+'"><div class="nm"><span class="fl">'+c.flag+'</span><div style="min-width:0"><b>'+shortNm(c)+'</b><small>'+perShort(c)+'</small></div></div><div class="v">'+fmt(r[0])+'</div><div class="v s">'+fmt(r[1])+chgSmall(mktChg(c.code))+'</div><span></span></div>'}).join('')
     :'<div class="empty-st"><span style="font-size:30px">⏳</span><b>سعر السوق بعده ما نزل</b><p>شوف أسعار الصيرفات القريبة جوّه، أو ارجع بعد شوية</p></div>';
-  const of=nearData().filter(o=>!o.me).sort((a,b)=>a.s-b.s||a.d-b.d).slice(0,3);
+  const fv=nearData().filter(o=>isFav(o.id));$('cFavSec').hidden=$('cFav').hidden=!fv.length;
+  $('cFav').innerHTML=fv.map(o=>'<div class="card cof"><div style="flex:1;min-width:0"><div class="nm">⭐ '+esc(o.n)+'</div><div class="small '+(isStale(o)?'':'muted')+'" style="'+(isStale(o)?'color:var(--neg)':'')+'">'+(isStale(o)?'⚠️ السعر قديم · ':'')+(o.t?ago(o.t):'')+'</div></div><div class="p"><div><span>بيع</span><b>'+fmt(o.s)+'</b></div><div><span>شراء</span><b>'+fmt(o.b)+'</b></div></div></div>').join('');
+  const of=nearData().filter(o=>!o.me&&!isStale(o)).sort((a,b)=>a.s-b.s||a.d-b.d).slice(0,3);
   $('cOffices').innerHTML=of.map(o=>'<div class="card cof"><div style="flex:1;min-width:0"><div class="nm">'+esc(o.n)+(o.v?' <span class="badge v">✓</span>':'')+'</div><div class="small muted">'+esc(o.a||'')+' · '+dist(o.d)+(o.t?' · '+ago(o.t):'')+'</div></div><div class="p"><div><span>بيع</span><b>'+fmt(o.s)+'</b></div><div><span>شراء</span><b>'+fmt(o.b)+'</b></div></div></div>').join('')||'<div class="small muted">ماكو صيرفات قريبة بعد.</div>';
   renderTrend('cTrend');$('cGlobal').innerHTML=$('gList').innerHTML}
 function renderAll(){applyRole();applyTheme();renderHeader();renderAcct();renderHome();renderSet();renderConv();renderGlobal();
