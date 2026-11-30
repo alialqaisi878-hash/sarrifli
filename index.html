@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+<script>/* Security policy for the online copy: code and data may only come from or go to the app's own services. */
+if(location.protocol==='https:'){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com wss://*.firebaseio.com https://*.firebaseio.com https://open.er-api.com; frame-src https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";document.head.appendChild(m)}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>صرفلي</title>
@@ -515,9 +517,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     <div class="row"><div class="mark" id="sLogoPrev" style="width:60px;height:60px;border-radius:16px;background:var(--sunk);border-color:var(--line)"></div>
       <label class="btn" style="flex:1">رفع الشعار<input type="file" id="sLogo" accept="image/*" hidden></label>
       <button class="btn" onclick="S.shop.logo='';save();renderAll()">حذف</button></div>
-    <div class="field"><label for="sName">اسم المحل</label><input class="in" id="sName"></div>
-    <div class="field"><label for="sPhone">رقم الهاتف / الواتساب</label><input class="in num" id="sPhone" inputmode="tel" style="text-align:right"></div>
-    <div class="field"><label for="sAddr">العنوان</label><input class="in" id="sAddr"></div>
+    <div class="field"><label for="sName">اسم المحل</label><input class="in" id="sName" maxlength="80"></div>
+    <div class="field"><label for="sPhone">رقم الهاتف / الواتساب</label><input class="in num" id="sPhone" maxlength="30" inputmode="tel" style="text-align:right"></div>
+    <div class="field"><label for="sAddr">العنوان</label><input class="in" id="sAddr" maxlength="160"></div>
   </div>
 
   <div class="grp-h own"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><b>موقع المحل</b><span>حتى يلكاك الزبون القريب</span></div>
@@ -617,8 +619,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
     </div>
   </div>
   <div class="ob-step" data-s="1"><h3>معلومات محلك</h3><div class="small muted" style="margin-bottom:12px">تطلع على الصورة والشاشة</div>
-    <div class="stack"><div class="field"><label for="obName">اسم المحل</label><input class="in" id="obName" placeholder="مثلاً: شركة الساقي للصيرفة"></div>
-      <div class="field"><label for="obPhone">رقم الهاتف</label><input class="in num" id="obPhone" inputmode="tel" placeholder="07xx xxx xxxx" style="text-align:right"></div></div></div>
+    <div class="stack"><div class="field"><label for="obName">اسم المحل</label><input class="in" id="obName" maxlength="80" placeholder="مثلاً: شركة الساقي للصيرفة"></div>
+      <div class="field"><label for="obPhone">رقم الهاتف</label><input class="in num" id="obPhone" maxlength="30" inputmode="tel" placeholder="07xx xxx xxxx" style="text-align:right"></div></div></div>
   <div class="ob-step" data-s="2"><h3>شنو العملات اللي تتعامل بيها؟</h3><div class="small muted" style="margin-bottom:12px">تكدر تغيرها بعدين من الإعدادات</div>
     <div class="curpick" id="obCur"></div></div>
   <div class="dots" id="obDots"><i class="on"></i><i></i><i></i></div>
@@ -1066,7 +1068,7 @@ function fillCurSel(id){const s=$(id),v=s.value;s.innerHTML=curs().map(c=>'<opti
    Paste the Firebase web config below to go live. While it is null the app runs a local demo
    (data stays on this device) so every screen can be tried. Demo admin: admin / see ADMIN_DEMO */
 const FB_CONFIG={apiKey:"AIzaSyDfuIL1VTuFLnVxCpSozV8zip6NPVt7gRw",authDomain:"sarrifli-a37aa.firebaseapp.com",projectId:"sarrifli-a37aa",storageBucket:"sarrifli-a37aa.firebasestorage.app",messagingSenderId:"452057270832",appId:"1:452057270832:web:e5cb5c78c90234edc93bf5"};
-const APP_VER='3.4';
+const APP_VER='3.5';
 /* Online copy: ask the server which version is current; if it is newer, clear the offline cache and reload once. */
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VER&&sessionStorage.getItem('upd')!==v){sessionStorage.setItem('upd',v);try{const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}catch(e){}location.reload()}}catch(e){}}
@@ -1092,8 +1094,8 @@ const Cloud=(()=>{
         auth.onAuthStateChanged(async u=>{if(u){let admin=false;try{admin=(await db.doc('admins/'+u.uid).get()).exists}catch(e){}user={uid:u.uid,email:u.email,admin}}else user=null;emit()});
       }catch(e){console.warn('cloud offline',e);mode='off';emit()}}
     else{try{user=JSON.parse(localStorage.getItem(DK+'.me'))}catch(e){}setTimeout(emit,0)}}
-  async function register(email,pass){email=toEmail(email);if(!/^\S+@\S+\.\S+$/.test(email))throw'الإيميل مكتوب غلط';if(String(pass).length<6)throw'كلمة السر لازم 6 أحرف أو أكثر';
-    try{if(mode==='fb'){const c=await auth.createUserWithEmailAndPassword(email,pass);await db.doc('offices/'+c.user.uid).set({status:'pending',created:Date.now(),email});return}}catch(e){throw msg(e)}
+  async function register(email,pass){email=toEmail(email);if(!/^\S+@\S+\.\S+$/.test(email))throw'الإيميل مكتوب غلط';if(String(pass).length<8)throw'كلمة السر لازم 8 أحرف أو أكثر';
+    try{if(mode==='fb'){const c=await auth.createUserWithEmailAndPassword(email,pass);await db.doc('offices/'+c.user.uid).set({status:'pending',created:Date.now(),email:c.user.email||email});return}}catch(e){throw msg(e)}
     const d=dl();if(d.users[email]||email===ADMIN_DEMO.email)throw'هذا الاسم مستخدم، اختار اسم ثاني';const uid='u'+Date.now().toString(36);
     d.users[email]={pass:String(h53(pass)),uid};d.offices[uid]={status:'pending',created:Date.now(),email};ds(d);setMe({uid,email,admin:false})}
   async function login(email,pass){email=toEmail(email);
@@ -1170,7 +1172,7 @@ function renderAcct(){const u=Cloud.user,box=$('acctBox');if(!box)return;$('acct
     '<div class="btns"><button class="btn" onclick="syncUp(1)">رفع الآن</button><button class="btn" onclick="Cloud.logout()">خروج</button></div><button class="link" style="color:var(--neg);margin-top:10px" onclick="delMyAcct()">حذف حسابي</button>'}
 let syncT;
 async function syncUp(now){clearTimeout(syncT);const run=async()=>{const u=Cloud.user;if(!u||u.admin)return;
-  try{await Cloud.saveMine({name:S.shop.name||'',phone:S.shop.phone||'',addr:S.shop.addr||'',lat:S.shop.lat||null,lng:S.shop.lng||null,logo:S.shop.logo||'',rates:pubRates(),pub:S.pub||0,updated:Date.now(),dev:S.lic.dev});
+  try{await Cloud.saveMine({name:(S.shop.name||'').slice(0,80),phone:(S.shop.phone||'').slice(0,30),addr:(S.shop.addr||'').slice(0,160),lat:S.shop.lat||null,lng:S.shop.lng||null,logo:S.shop.logo||'',rates:pubRates(),pub:S.pub||0,updated:Date.now(),dev:S.lic.dev});
     await refreshAcct();if(now===1)toast('تم رفع بياناتك ✓')}catch(e){if(now===1)toast('ما كدرنا نرفع، تأكد من الإنترنت')}};
   if(now)return run();syncT=setTimeout(run,1500)}
 async function refreshAcct(){try{const m=await Cloud.mine();
@@ -1422,7 +1424,7 @@ function importData(){const t=$('impTxt').value;try{const o=JSON.parse(t);if(!o.
 /* ================= onboarding ================= */
 /* Show the sign-in screen from the first frame; hide it right away only if this device already has a signed-in account. */
 try{if(S.role==='cust'||(S.lock!==1&&Cloud.mode==='demo'&&localStorage.getItem('borsati.cloud.demo.me')))$('gate').hidden=true}catch(e){}
-function devPing(){const u=Cloud.user;if(u&&u.admin)return;Cloud.ping(S.lic.dev,{first:S.first||Date.now(),last:Date.now(),ver:APP_VER,android:!!window.Native,user:u?u.email:'',shop:isCust()?'':(S.shop.name||''),role:isCust()?'cust':u?'shop':'guest'})}
+function devPing(){const u=Cloud.user;if(u&&u.admin)return;Cloud.ping(S.lic.dev,{first:S.first||Date.now(),last:Date.now(),ver:APP_VER,android:!!window.Native,user:u?u.email:'',shop:isCust()?'':(S.shop.name||'').slice(0,80),role:isCust()?'cust':u?'shop':'guest'})}
 let obStep=0,gTabV='login';
 $('lockSw').onchange=()=>{S.lock=$('lockSw').checked?1:0;save();toast(S.lock?'راح يطلب الرمز كل ما تفتح ✓':'ما راح يطلب الرمز')};
 /* The app opens on this sign-in screen until someone is signed in. */
@@ -1432,7 +1434,7 @@ function renderGate(){$('gVer').textContent=APP_VER;const u=Cloud.user,g=$('gate
   $('gTab').hidden=unlock;const gu=$('gUser');gu.readOnly=unlock;if(unlock){gu.value=showId(u.email);$('gShopF').hidden=true;$('gGo').textContent='فتح التطبيق';$('gPass').autocomplete='current-password';
     $('gHint').innerHTML='<button class="link" id="gOther">دخول بحساب ثاني</button>';$('gOther').onclick=()=>{locked=false;gu.value='';Cloud.logout()};setTimeout(()=>{try{$('gPass').focus()}catch(e){}},300);return}
   setTg('gTab',gTabV);$('gShopF').hidden=gTabV!=='reg';$('gGo').textContent=gTabV==='reg'?'إنشاء الحساب':'دخول';
-  $('gPass').autocomplete=gTabV==='reg'?'new-password':'current-password';$('gHint').textContent=gTabV==='reg'?'اختار اسم مستخدم ورمز تحفظهم. الرمز 6 أحرف أو أكثر':'إذا ما عندك حساب، اختار «حساب جديد»'}
+  $('gPass').autocomplete=gTabV==='reg'?'new-password':'current-password';$('gHint').textContent=gTabV==='reg'?'اختار اسم مستخدم ورمز تحفظهم. الرمز 8 أحرف أو أكثر':'إذا ما عندك حساب، اختار «حساب جديد»'}
 tg('gTab',v=>{gTabV=v;$('gErr').textContent='';renderGate()});
 $('gGo').onclick=async()=>{const b=$('gGo'),er=$('gErr');er.textContent='';b.disabled=true;
   try{if(gTabV==='reg'){const nm=$('gShop').value.trim();if(!nm)throw'اكتب اسم الصيرفة';await Cloud.register($('gUser').value,$('gPass').value);S.shop.name=nm;S.ob=0;save();renderAll();devPing();setTimeout(()=>syncUp(2),300);setTimeout(startOnboard,500)}

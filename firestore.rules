@@ -4,20 +4,37 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
 
+    // Text fields have a size cap, numbers must be numbers, and nothing outside the known fields can be written.
+    function str(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
+    function numOrNull(d, k) { return !(k in d) || d[k] == null || d[k] is number; }
+    function validOffice(d) {
+      return d.keys().hasOnly(['status', 'created', 'email', 'name', 'phone', 'addr', 'lat', 'lng', 'logo',
+                               'rates', 'pub', 'updated', 'dev', 'expires', 'featured', 'verified'])
+        && str(d, 'name', 80) && str(d, 'phone', 30) && str(d, 'addr', 160) && str(d, 'dev', 20) && str(d, 'email', 120)
+        && numOrNull(d, 'lat') && numOrNull(d, 'lng') && numOrNull(d, 'pub') && numOrNull(d, 'updated') && numOrNull(d, 'created')
+        // The logo is only ever a small picture made by the app itself.
+        && (!('logo' in d) || d.logo == '' || (d.logo is string && d.logo.size() <= 300000
+                                               && d.logo.matches('data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+')))
+        && (!('rates' in d) || (d.rates is map && d.rates.size() <= 30));
+    }
+
     // Each exchange office owns one document, keyed by its account id.
     match /offices/{uid} {
       allow read: if resource.data.status == 'active'
                   || (signedIn() && request.auth.uid == uid)
                   || isAdmin();
-      // A new office can only create itself as "pending".
+      // A new office can only create itself as "pending", under its own sign-in email.
       allow create: if signedIn() && request.auth.uid == uid
                     && request.resource.data.status == 'pending'
-                    && !request.resource.data.keys().hasAny(['expires', 'featured', 'verified']);
-      // Offices edit their own info and rates, but never their status, expiry or badges.
-      allow update: if isAdmin()
-                    || (signedIn() && request.auth.uid == uid
-                        && !request.resource.data.diff(resource.data).affectedKeys()
-                             .hasAny(['status', 'expires', 'featured', 'verified']));
+                    && request.resource.data.email == request.auth.token.email
+                    && !request.resource.data.keys().hasAny(['expires', 'featured', 'verified'])
+                    && validOffice(request.resource.data);
+      // Offices edit their own info and rates, but never their status, expiry, badges or email.
+      allow update: if validOffice(request.resource.data)
+                    && (isAdmin()
+                        || (signedIn() && request.auth.uid == uid
+                            && !request.resource.data.diff(resource.data).affectedKeys()
+                                 .hasAny(['status', 'expires', 'featured', 'verified', 'email'])));
       // The admin, or the owner deleting their own account.
       allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
     }
@@ -37,14 +54,19 @@ service cloud.firestore {
     // One document per install, written by the app itself; only the admin can read them (download counts).
     match /devices/{id} {
       allow create, update: if request.resource.data.keys().hasOnly(['first', 'last', 'ver', 'android', 'user', 'shop', 'role'])
-                            && request.resource.data.size() <= 7;
+                            && request.resource.data.size() <= 7
+                            && str(request.resource.data, 'ver', 20) && str(request.resource.data, 'user', 120)
+                            && str(request.resource.data, 'shop', 80) && str(request.resource.data, 'role', 10)
+                            && numOrNull(request.resource.data, 'first') && numOrNull(request.resource.data, 'last');
       allow read, delete: if isAdmin();
     }
 
     // Phone push tokens: a phone saves its own; only the admin reads them to send.
     match /tokens/{id} {
       allow create, update: if request.resource.data.keys().hasOnly(['role', 'paid', 'at'])
-                            && request.resource.data.size() <= 3;
+                            && request.resource.data.size() <= 3
+                            && id.size() <= 300 && str(request.resource.data, 'role', 10)
+                            && numOrNull(request.resource.data, 'at');
       allow read, delete: if isAdmin();
     }
 
