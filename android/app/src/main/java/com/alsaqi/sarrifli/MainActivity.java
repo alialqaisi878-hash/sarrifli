@@ -55,18 +55,25 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(true);
+        // The built-in copy lives in assets, which WebView reads without general file access; nothing else on the phone is opened.
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
         s.setGeolocationEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.addJavascriptInterface(new Bridge(), "Native");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
-                if (url.startsWith("file:") || url.startsWith(REMOTE)) return false;
+                if (url.startsWith("file:///android_asset/") || url.startsWith(REMOTE)) return false;
                 try {
                     Intent i = url.startsWith("intent:") ? Intent.parseUri(url, Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    // A link may only open another app the way a browser would: never one of this app's own inner parts.
+                    i.addCategory(Intent.CATEGORY_BROWSABLE);
+                    i.setComponent(null);
+                    i.setSelector(null);
+                    i.setPackage(null);
                     startActivity(i);
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "ما كدرنا نفتح الرابط", Toast.LENGTH_SHORT).show();

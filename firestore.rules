@@ -7,6 +7,8 @@ service cloud.firestore {
     // Text fields have a size cap, numbers must be numbers, and nothing outside the known fields can be written.
     function str(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
     function numOrNull(d, k) { return !(k in d) || d[k] == null || d[k] is number; }
+    function boolOrNull(d, k) { return !(k in d) || d[k] == null || d[k] is bool; }
+    function roleOk(d) { return !('role' in d) || d.role in ['cust', 'shop', 'guest', 'admin', '']; }
     function validOffice(d) {
       return d.keys().hasOnly(['status', 'created', 'email', 'name', 'phone', 'addr', 'lat', 'lng', 'logo',
                                'rates', 'pub', 'updated', 'dev', 'expires', 'featured', 'verified'])
@@ -15,7 +17,9 @@ service cloud.firestore {
         // The logo is only ever a small picture made by the app itself.
         && (!('logo' in d) || d.logo == '' || (d.logo is string && d.logo.size() <= 300000
                                                && d.logo.matches('data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+')))
-        && (!('rates' in d) || (d.rates is map && d.rates.size() <= 30));
+        && (!('rates' in d) || (d.rates is map && d.rates.size() <= 30))
+        && d.status in ['pending', 'active', 'off']
+        && numOrNull(d, 'expires') && boolOrNull(d, 'featured') && boolOrNull(d, 'verified');
     }
 
     // Each exchange office owns one document, keyed by its account id.
@@ -42,7 +46,12 @@ service cloud.firestore {
     // Announcements: everyone reads, only the admin writes.
     match /notifs/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin()
+                            && request.resource.data.keys().hasOnly(['title', 'body', 'target', 'at', 'by'])
+                            && str(request.resource.data, 'title', 120) && str(request.resource.data, 'body', 1000)
+                            && (!('target' in request.resource.data) || request.resource.data.target in ['all', 'paid', 'free', 'cust'])
+                            && request.resource.data.at is number;
+      allow delete: if isAdmin();
     }
 
     // Market reference rates: everyone reads, only the admin writes.
@@ -54,7 +63,8 @@ service cloud.firestore {
     // One document per install, written by the app itself; only the admin can read them (download counts).
     match /devices/{id} {
       allow create, update: if request.resource.data.keys().hasOnly(['first', 'last', 'ver', 'android', 'user', 'shop', 'role'])
-                            && request.resource.data.size() <= 7
+                            && request.resource.data.size() <= 7 && id.size() <= 40
+                            && boolOrNull(request.resource.data, 'android') && roleOk(request.resource.data)
                             && str(request.resource.data, 'ver', 20) && str(request.resource.data, 'user', 120)
                             && str(request.resource.data, 'shop', 80) && str(request.resource.data, 'role', 10)
                             && numOrNull(request.resource.data, 'first') && numOrNull(request.resource.data, 'last');
@@ -65,7 +75,8 @@ service cloud.firestore {
     match /tokens/{id} {
       allow create, update: if request.resource.data.keys().hasOnly(['role', 'paid', 'at'])
                             && request.resource.data.size() <= 3
-                            && id.size() <= 300 && str(request.resource.data, 'role', 10)
+                            && id.size() <= 300 && str(request.resource.data, 'role', 10) && roleOk(request.resource.data)
+                            && boolOrNull(request.resource.data, 'paid')
                             && numOrNull(request.resource.data, 'at');
       allow read, delete: if isAdmin();
     }
