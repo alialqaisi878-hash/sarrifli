@@ -1,13 +1,13 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.alsaqi.sarrifli'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'iq.saqarakd.sarrifli'
         minSdk 24
-        targetSdk 34
-        versionCode 13
-        versionName '3.6'
+        targetSdk 36
+        versionCode 14
+        versionName '3.7'
     }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
