@@ -6,8 +6,8 @@ android {
         applicationId 'com.alsaqi.sarrifliapp'
         minSdk 24
         targetSdk 36
-        versionCode 13
-        versionName '3.6'
+        versionCode 14
+        versionName '3.7'
     }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }

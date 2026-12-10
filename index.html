@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <script>/* Security policy for the online copy: code and data may only come from or go to the app's own services. */
+/* No other site may show the app inside a frame (stops tricking the admin into clicking hidden buttons). */
+if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location=window.self.location.href}catch(e){}}
 if(location.protocol==='https:'){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com wss://*.firebaseio.com https://*.firebaseio.com https://open.er-api.com; frame-src https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";document.head.appendChild(m)}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -569,8 +571,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 
   <div class="sec"><h3>إرسال إشعار</h3></div>
   <div class="card stack">
-    <div class="field"><label for="nTitle">العنوان</label><input class="in" id="nTitle" placeholder="مثلاً: تحديث جديد بالتطبيق"></div>
-    <div class="field"><label for="nBody">الرسالة</label><textarea class="in" id="nBody" rows="3" placeholder="اكتب الرسالة هنا"></textarea></div>
+    <div class="field"><label for="nTitle">العنوان</label><input class="in" id="nTitle" maxlength="120" placeholder="مثلاً: تحديث جديد بالتطبيق"></div>
+    <div class="field"><label for="nBody">الرسالة</label><textarea class="in" id="nBody" rows="3" maxlength="1000" placeholder="اكتب الرسالة هنا"></textarea></div>
     <div class="field"><label>يوصل إلى</label><div class="seg" id="nTarget"><button data-v="all" class="on">الكل</button><button data-v="paid">المشتركين</button><button data-v="free">غير المشتركين</button><button data-v="cust">الزبائن</button></div></div>
     <button class="btn primary block" onclick="admSend()">إرسال الإشعار</button>
     <div id="admNotifs"></div>
@@ -1068,7 +1070,7 @@ function fillCurSel(id){const s=$(id),v=s.value;s.innerHTML=curs().map(c=>'<opti
    Paste the Firebase web config below to go live. While it is null the app runs a local demo
    (data stays on this device) so every screen can be tried. Demo admin: admin / see ADMIN_DEMO */
 const FB_CONFIG={apiKey:"AIzaSyDfuIL1VTuFLnVxCpSozV8zip6NPVt7gRw",authDomain:"sarrifli-a37aa.firebaseapp.com",projectId:"sarrifli-a37aa",storageBucket:"sarrifli-a37aa.firebasestorage.app",messagingSenderId:"452057270832",appId:"1:452057270832:web:e5cb5c78c90234edc93bf5"};
-const APP_VER='3.5';
+const APP_VER='3.6';
 /* Online copy: ask the server which version is current; if it is newer, clear the offline cache and reload once. */
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VER&&sessionStorage.getItem('upd')!==v){sessionStorage.setItem('upd',v);try{const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}catch(e){}location.reload()}}catch(e){}}
@@ -1085,7 +1087,7 @@ const Cloud=(()=>{
   const emit=()=>L.forEach(f=>{try{f(user)}catch(e){console.error(e)}});
   const load=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
   const setMe=u=>{user=u;try{u?localStorage.setItem(DK+'.me',JSON.stringify(u)):localStorage.removeItem(DK+'.me')}catch(e){}emit()};
-  const msg=e=>{const c=(e&&e.code)||'';return c.includes('email-already')?'هذا الاسم مستخدم، اختار اسم ثاني':c.includes('invalid-email')?'الإيميل مكتوب غلط':c.includes('weak-password')?'كلمة السر ضعيفة (6 أحرف أو أكثر)':
+  const msg=e=>{const c=(e&&e.code)||'';return c.includes('email-already')?'هذا الاسم مستخدم، اختار اسم ثاني':c.includes('invalid-email')?'الإيميل مكتوب غلط':c.includes('weak-password')?'كلمة السر ضعيفة (8 أحرف أو أكثر)':c.includes('too-many-requests')?'محاولات كثيرة، انتظر شوية وحاول مرة ثانية':
     (c.includes('wrong-password')||c.includes('user-not-found')||c.includes('invalid-credential'))?'اسم المستخدم أو الرمز غلط':c.includes('network')?'ماكو إنترنت':typeof e==='string'?e:'صار خطأ، حاول مرة ثانية'};
   async function init(){
     if(mode==='fb'){try{/* Firebase 10.12.2 ships next to the app (fb/); the CDN is only a fallback. */
@@ -1095,11 +1097,13 @@ const Cloud=(()=>{
       }catch(e){console.warn('cloud offline',e);mode='off';emit()}}
     else{try{user=JSON.parse(localStorage.getItem(DK+'.me'))}catch(e){}setTimeout(emit,0)}}
   async function register(email,pass){email=toEmail(email);if(!/^\S+@\S+\.\S+$/.test(email))throw'الإيميل مكتوب غلط';if(String(pass).length<8)throw'كلمة السر لازم 8 أحرف أو أكثر';
+    if(mode==='off')throw'ماكو اتصال بالسيرفر، تأكد من الإنترنت وحاول مرة ثانية';
     try{if(mode==='fb'){const c=await auth.createUserWithEmailAndPassword(email,pass);await db.doc('offices/'+c.user.uid).set({status:'pending',created:Date.now(),email:c.user.email||email});return}}catch(e){throw msg(e)}
     const d=dl();if(d.users[email]||email===ADMIN_DEMO.email)throw'هذا الاسم مستخدم، اختار اسم ثاني';const uid='u'+Date.now().toString(36);
     d.users[email]={pass:String(h53(pass)),uid};d.offices[uid]={status:'pending',created:Date.now(),email};ds(d);setMe({uid,email,admin:false})}
   async function login(email,pass){email=toEmail(email);
     try{if(mode==='fb'){await auth.signInWithEmailAndPassword(email,pass);return}}catch(e){throw msg(e)}
+    if(mode!=='demo')throw'ماكو اتصال بالسيرفر، تأكد من الإنترنت وحاول مرة ثانية';
     if(email===ADMIN_DEMO.email){let ok=false;try{ok=await sha256(String(pass))===ADMIN_DEMO.h}catch(e){}if(!ok)throw'اسم المستخدم أو الرمز غلط';setMe({uid:'admin',email,admin:true});return}
     const u=dl().users[email];if(!u||u.pass!==String(h53(pass)))throw'اسم المستخدم أو الرمز غلط';setMe({uid:u.uid,email,admin:false})}
   async function reset(email){if(mode!=='fb')throw'بالوضع التجريبي ماكو استرجاع';try{await auth.sendPasswordResetEmail(String(email).trim())}catch(e){throw msg(e)}}
@@ -1119,7 +1123,7 @@ const Cloud=(()=>{
   async function all(){if(mode==='fb'){const q=await db.collection('offices').get();return q.docs.map(x=>({id:x.id,...x.data()}))}return Object.entries(dl().offices).map(([k,v])=>({id:k,...v}))}
   async function delOffice(id){if(mode==='fb'){await db.doc('offices/'+id).delete();return}const d=dl();delete d.offices[id];ds(d)}
   async function update(id,patch){if(mode==='fb'){await db.doc('offices/'+id).update(patch);return}const d=dl();d.offices[id]={...d.offices[id],...patch};ds(d)}
-  async function send(n){n={...n,at:n.at||Date.now(),by:user&&user.email||''};if(mode==='fb'){await db.collection('notifs').add(n);return}const d=dl();d.notifs.unshift({id:'n'+Date.now(),...n});ds(d);try{bc&&bc.postMessage('notif')}catch(e){}}
+  async function send(n){n={...n,at:n.at||Date.now()};if(mode==='fb'){await db.collection('notifs').add(n);return}const d=dl();d.notifs.unshift({id:'n'+Date.now(),...n});ds(d);try{bc&&bc.postMessage('notif')}catch(e){}}
   async function del(id){if(mode==='fb'){await db.doc('notifs/'+id).delete();return}const d=dl();d.notifs=d.notifs.filter(x=>x.id!==id);ds(d)}
   async function delAll(){if(mode==='fb'){const q=await db.collection('notifs').get();let n=0;for(let i=0;i<q.docs.length;i+=400){const b=db.batch();q.docs.slice(i,i+400).forEach(x=>b.delete(x.ref));await b.commit();n+=Math.min(400,q.docs.length-i)}return n}const d=dl(),n=d.notifs.length;d.notifs=[];ds(d);return n}
   /* Market rates set by the admin, shown to every shop as a reference. */
@@ -1131,7 +1135,7 @@ const Cloud=(()=>{
   async function saveToken(t,info){if(mode==='fb')await db.doc('tokens/'+t).set(info)}
   async function tokens(){if(mode!=='fb')return[];const q=await db.collection('tokens').get();return q.docs.map(x=>({id:x.id,...x.data()}))}
   async function delToken(t){try{if(mode==='fb')await db.doc('tokens/'+t).delete()}catch(e){}}
-  async function setMarket(r,h){const m={rates:r,at:Date.now(),by:user&&user.email||'',h:h||[]};if(mode==='fb'){await db.doc('market/today').set(m);return}const d=dl();d.market=m;ds(d)}
+  async function setMarket(r,h){const m={rates:r,at:Date.now(),h:h||[]};if(mode==='fb'){await db.doc('market/today').set(m);return}const d=dl();d.market=m;ds(d)}
   /* Each install reports itself once per launch, so the admin can count downloads and active devices. */
   async function ping(id,info){try{if(mode==='fb'){await db.doc('devices/'+id).set(info,{merge:true});return}if(mode==='off')return;const d=dl();d.devices=d.devices||{};d.devices[id]={...(d.devices[id]||{}),...info};ds(d)}catch(e){}}
   async function devices(){if(mode==='fb'){const q=await db.collection('devices').get();return q.docs.map(x=>({id:x.id,...x.data()}))}return Object.entries(dl().devices||{}).map(([k,v])=>({id:k,...v}))}
@@ -1228,12 +1232,20 @@ async function pushOn(){const r=await pushSetup(true);toast(r==='on'?'تم تس�
 /* Admin side: the service-account key stays only in this browser (never uploaded). It signs a token and sends to each saved phone. */
 const SA_KEY='sarrifli.sa';let gTok=null;
 function getSA(){try{return JSON.parse(localStorage.getItem(SA_KEY))}catch(e){return null}}
+/* The push key's private part is turned into a browser key that can sign but can never be read back out,
+   and is kept in IndexedDB. Only the account name stays in localStorage, so a stolen copy of the page data holds no secret. */
+function kdb(){return new Promise((res,rej)=>{const r=indexedDB.open('sarrifli-keys',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function kdo(mode,f){const d=await kdb();return new Promise((res,rej)=>{const t=d.transaction('k',mode),q=f(t.objectStore('k'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})}
+async function saStore(j){const der=Uint8Array.from(atob(String(j.private_key).replace(/-----[^-]+-----/g,'').replace(/\s+/g,'')),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey('pkcs8',der,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);await kdo('readwrite',o=>o.put(key,'sa'));
+  const meta={client_email:String(j.client_email),project_id:String(j.project_id||''),v:2};localStorage.setItem(SA_KEY,JSON.stringify(meta));return meta}
+async function saKey(sa){if(sa.private_key)await saStore(sa);const k=await kdo('readonly',o=>o.get('sa'));if(!k)throw new Error('ارفع ملف المفتاح مرة ثانية');return k}
+async function saOff(){if(!confirm('تفصل الإشعارات من هذا الجهاز؟'))return;localStorage.removeItem(SA_KEY);gTok=null;try{await kdo('readwrite',o=>o.delete('sa'))}catch(e){}renderPushAdm()}
 const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64uStr=t=>b64u(new TextEncoder().encode(t));
 async function gAccess(sa){if(gTok&&gTok.exp>Date.now()+60000)return gTok.t;const now=Math.floor(Date.now()/1000);
   const unsigned=b64uStr(JSON.stringify({alg:'RS256',typ:'JWT'}))+'.'+b64uStr(JSON.stringify({iss:sa.client_email,scope:'https://www.googleapis.com/auth/firebase.messaging',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600}));
-  const der=Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g,'').replace(/\s+/g,'')),c=>c.charCodeAt(0));
-  const key=await crypto.subtle.importKey('pkcs8',der,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+  const key=await saKey(sa);
   const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,new TextEncoder().encode(unsigned));
   const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type='+encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')+'&assertion='+unsigned+'.'+b64u(sig)});
   const j=await r.json();if(!j.access_token)throw new Error(j.error_description||'token');gTok={t:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000};return gTok.t}
@@ -1245,11 +1257,11 @@ async function pushAll(n){const sa=getSA();if(!sa||Cloud.mode!=='fb')return null
     if(r.ok)ok++;else if(r.status===404||r.status===400)Cloud.delToken(t.id)}catch(e){}}));return{ok,all:list.length}}
 async function notifyAll(n){n={...n,at:Date.now()};await Cloud.send(n);let p=null;try{p=await pushAll(n)}catch(e){console.warn(e);p={err:String(e&&(e.code||e.message)||e).slice(0,120)}}return p}
 function pushMsg(p){return !p?'':p.err?'الإشعار ما وصل للموبايلات: '+p.err:'وصل الإشعار لـ '+p.ok+' من '+p.all+' موبايل'}
-function renderPushAdm(){const el=$('admPush');if(!el)return;const sa=getSA();
-  el.innerHTML=sa?'<div class="row"><b style="flex:1">مربوط ✓</b><span class="small muted num">'+esc(sa.client_email.split('@')[0])+'</span></div><div class="small muted">الإشعارات توصل لشريط الإشعارات بالموبايلات من هذا الجهاز.</div><div class="small" id="tokCnt">…</div><button class="btn block" onclick="if(confirm(\'تفصل الإشعارات من هذا الجهاز؟\')){localStorage.removeItem(SA_KEY);gTok=null;renderPushAdm()}">فصل</button>'
+function renderPushAdm(){const el=$('admPush');if(!el)return;const sa=getSA();if(sa&&sa.private_key)saStore(sa).catch(()=>{});
+  el.innerHTML=sa?'<div class="row"><b style="flex:1">مربوط ✓</b><span class="small muted num">'+esc(sa.client_email.split('@')[0])+'</span></div><div class="small muted">الإشعارات توصل لشريط الإشعارات بالموبايلات من هذا الجهاز.</div><div class="small" id="tokCnt">…</div><button class="btn block" onclick="saOff()">فصل</button>'
    :'<div class="small muted">حتى توصل الإشعارات لشريط الإشعارات بموبايلات الناس، ارفع ملف المفتاح (JSON) من Firebase مرة وحدة. الملف يبقى بس بهذا الجهاز.</div><label class="btn primary block">رفع ملف المفتاح<input type="file" accept=".json,application/json" hidden id="saIn"></label>';
   if(sa&&Cloud.mode==='fb')Cloud.tokens().then(L=>{const e=$('tokCnt');if(e){const c=L.filter(t=>t.role==='cust').length;e.textContent='الأجهزة المسجّلة للإشعارات: '+L.length+' (زبائن '+c+')'}}).catch(x=>{const e=$('tokCnt');if(e)e.textContent='ما كدرت أقرا الأجهزة: '+(x.code||x.message)});
-  const i=$('saIn');if(i)i.onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!j.private_key||!j.client_email)throw 0;localStorage.setItem(SA_KEY,JSON.stringify(j));gTok=null;await gAccess(j);toast('تم الربط ✓');renderPushAdm()}catch(x){toast('الملف مو صحيح')}}}
+  const i=$('saIn');if(i)i.onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!j.private_key||!j.client_email)throw 0;e.target.value='';gTok=null;await gAccess(await saStore(j));toast('تم الربط ✓');renderPushAdm()}catch(x){toast('الملف مو صحيح')}}}
 function startNotifs(){Cloud.onNotifs(list=>{const prevTop=S.lastN||0;NOTIFS=list;const fresh=list.filter(n=>n.at>prevTop&&forMe(n));
   if(list[0]){if(prevTop&&fresh.length){fresh.slice(0,3).forEach(sysNotify);toast('🔔 '+(fresh[0].title||'إشعار جديد'))}S.lastN=list[0].at;save()}nativeSync();renderNotifs()})}
 /* The Android app checks the server for new notices in the background (every ~15 min), even when closed. */
